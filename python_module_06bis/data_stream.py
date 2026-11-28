@@ -90,7 +90,9 @@ class LogProcessor(DataProcessor):
         super().__init__("Log Processor")
 
     def _is_valid_log(self, item: typing.Any) -> bool:
-        if not isinstance(item, dict) or len(item) == 0:
+        if not isinstance(item, dict):
+            return False
+        if "log_level" not in item or "log_message" not in item:
             return False
         for key, value in item.items():
             if not isinstance(key, str) or not isinstance(value, str):
@@ -98,12 +100,7 @@ class LogProcessor(DataProcessor):
         return True
 
     def _format_log(self, entry: dict[str, str]) -> str:
-        if "log_level" in entry and "log_message" in entry:
-            return f"{entry['log_level']}: {entry['log_message']}"
-        parts: list[str] = []
-        for value in entry.values():
-            parts.append(value)
-        return ": ".join(parts)
+        return f"{entry['log_level']}: {entry['log_message']}"
 
     def validate(self, data: typing.Any) -> bool:
         if isinstance(data, dict):
@@ -141,11 +138,8 @@ class DataStream:
             handled = False
             for proc in self._processors:
                 if proc.validate(element):
-                    try:
-                        proc.ingest(element)
-                        handled = True
-                    except Exception as err:
-                        print(f"DataStream error - {err}")
+                    proc.ingest(element)
+                    handled = True
                     break
             if not handled:
                 print(
@@ -178,26 +172,22 @@ def main() -> None:
     num_proc = NumericProcessor()
     stream.register_processor(num_proc)
 
-    batch: list[typing.Any] = [
+    examples: list[typing.Any] = [
         "Hello world",
         [3.14, -1, 2.71],
         [
-            {
-                "log_level": "WARNING",
-                "log_message": "Telnet access! Use ssh instead",
-            },
-            {
-                "log_level": "INFO",
-                "log_message": "User wil is connected",
-            },
+            {"log_level": "WARNING",
+             "log_message": "Telnet access! Use ssh instead"},
+            {"log_level": "INFO",
+             "log_message": "User wil is connected"},
         ],
         42,
         ["Hi", "five"],
     ]
 
     print()
-    print(f"Send first batch of data on stream: {batch}")
-    stream.process_stream(batch)
+    print(f"Send first examples of data on stream: {examples}")
+    stream.process_stream(examples)
     stream.print_processors_stats()
 
     print()
@@ -207,8 +197,8 @@ def main() -> None:
     stream.register_processor(text_proc)
     stream.register_processor(log_proc)
 
-    print("Send the same batch again")
-    stream.process_stream(batch)
+    print("Send the same examples again")
+    stream.process_stream(examples)
     stream.print_processors_stats()
 
     print()

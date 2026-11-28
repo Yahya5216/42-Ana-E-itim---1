@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any
+import typing
 
 
 class DataProcessor(ABC):
@@ -8,11 +8,11 @@ class DataProcessor(ABC):
         self._total_processed: int = 0
 
     @abstractmethod
-    def validate(self, data: Any) -> bool:
+    def validate(self, data: typing.Any) -> bool:
         pass
 
     @abstractmethod
-    def ingest(self, data: Any) -> None:
+    def ingest(self, data: typing.Any) -> None:
         pass
 
     def output(self) -> tuple[int, str]:
@@ -22,7 +22,7 @@ class DataProcessor(ABC):
 
 
 class NumericProcessor(DataProcessor):
-    def validate(self, data: Any) -> bool:
+    def validate(self, data: typing.Any) -> bool:
         if isinstance(data, (int, float)) and not isinstance(data, bool):
             return True
         if isinstance(data, list) and len(data) > 0:
@@ -50,7 +50,7 @@ class NumericProcessor(DataProcessor):
 
 
 class TextProcessor(DataProcessor):
-    def validate(self, data: Any) -> bool:
+    def validate(self, data: typing.Any) -> bool:
         if isinstance(data, str):
             return True
         if isinstance(data, list) and len(data) > 0:
@@ -73,8 +73,10 @@ class TextProcessor(DataProcessor):
 
 
 class LogProcessor(DataProcessor):
-    def _is_valid_log(self, item: Any) -> bool:
-        if not isinstance(item, dict) or len(item) == 0:
+    def _is_valid_log(self, item: typing.Any) -> bool:
+        if not isinstance(item, dict):
+            return False
+        if "log_level" not in item or "log_message" not in item:
             return False
         for key, value in item.items():
             if not isinstance(key, str) or not isinstance(value, str):
@@ -82,14 +84,9 @@ class LogProcessor(DataProcessor):
         return True
 
     def _format_log(self, entry: dict[str, str]) -> str:
-        if "log_level" in entry and "log_message" in entry:
-            return f"{entry['log_level']}: {entry['log_message']}"
-        parts: list[str] = []
-        for value in entry.values():
-            parts.append(value)
-        return ": ".join(parts)
+        return f"{entry['log_level']}: {entry['log_message']}"
 
-    def validate(self, data: Any) -> bool:
+    def validate(self, data: typing.Any) -> bool:
         if isinstance(data, dict):
             return self._is_valid_log(data)
         if isinstance(data, list) and len(data) > 0:

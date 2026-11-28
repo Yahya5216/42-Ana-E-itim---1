@@ -90,7 +90,9 @@ class LogProcessor(DataProcessor):
         super().__init__("Log Processor")
 
     def _is_valid_log(self, item: typing.Any) -> bool:
-        if not isinstance(item, dict) or len(item) == 0:
+        if not isinstance(item, dict):
+            return False
+        if "log_level" not in item or "log_message" not in item:
             return False
         for key, value in item.items():
             if not isinstance(key, str) or not isinstance(value, str):
@@ -98,12 +100,7 @@ class LogProcessor(DataProcessor):
         return True
 
     def _format_log(self, entry: dict[str, str]) -> str:
-        if "log_level" in entry and "log_message" in entry:
-            return f"{entry['log_level']}: {entry['log_message']}"
-        parts: list[str] = []
-        for value in entry.values():
-            parts.append(value)
-        return ": ".join(parts)
+        return f"{entry['log_level']}: {entry['log_message']}"
 
     def validate(self, data: typing.Any) -> bool:
         if isinstance(data, dict):
@@ -138,22 +135,20 @@ class CSVExportPlugin:
     def process_output(self, data: list[tuple[int, str]]) -> None:
         values: list[str] = []
         for _, value in data:
+            if "," in value:
+                value = '"' + value + '"'
             values.append(value)
         print("CSV Output:")
         print(",".join(values))
 
 
 class JSONExportPlugin:
-    def _escape(self, text: str) -> str:
-        text = text.replace("\\", "\\\\")
-        text = text.replace('"', '\\"')
-        return text
-
     def process_output(self, data: list[tuple[int, str]]) -> None:
         pairs: list[str] = []
         for rank, value in data:
-            escaped = self._escape(value)
-            pairs.append(f'"item_{rank}": "{escaped}"')
+            value = value.replace("\\", "\\\\")
+            value = value.replace('"', '\\"')
+            pairs.append(f'"item_{rank}": "{value}"')
         print("JSON Output:")
         print("{" + ", ".join(pairs) + "}")
 
@@ -170,11 +165,8 @@ class DataStream:
             handled = False
             for proc in self._processors:
                 if proc.validate(element):
-                    try:
-                        proc.ingest(element)
-                        handled = True
-                    except Exception as err:
-                        print(f"DataStream error - {err}")
+                    proc.ingest(element)
+                    handled = True
                     break
             if not handled:
                 print(
@@ -219,27 +211,23 @@ def main() -> None:
     stream.register_processor(TextProcessor())
     stream.register_processor(LogProcessor())
 
-    batch1: list[typing.Any] = [
+    examples1: list[typing.Any] = [
         "Hello world",
         [3.14, -1, 2.71],
         [
-            {
-                "log_level": "WARNING",
-                "log_message": "Telnet access! Use ssh instead",
-            },
-            {
-                "log_level": "INFO",
-                "log_message": "User wil is connected",
-            },
+            {"log_level": "WARNING",
+             "log_message": "Telnet access! Use ssh instead"},
+            {"log_level": "INFO",
+             "log_message": "User wil is connected"},
         ],
         42,
         ["Hi", "five"],
     ]
 
     print()
-    print(f"Send first batch of data on stream: {batch1}")
+    print(f"Send first batch of data on stream: {examples1}")
     print()
-    stream.process_stream(batch1)
+    stream.process_stream(examples1)
     stream.print_processors_stats()
 
     print()
@@ -249,27 +237,23 @@ def main() -> None:
     print()
     stream.print_processors_stats()
 
-    batch2: list[typing.Any] = [
+    examples2: list[typing.Any] = [
         21,
         ["I love AI", "LLMs are wonderful", "Stay healthy"],
         [
-            {
-                "log_level": "ERROR",
-                "log_message": "500 server crash",
-            },
-            {
-                "log_level": "NOTICE",
-                "log_message": "Certificate expires in 10 days",
-            },
+            {"log_level": "ERROR",
+             "log_message": "500 server crash"},
+            {"log_level": "NOTICE",
+             "log_message": "Certificate expires in 10 days"},
         ],
         [32, 42, 64, 84, 128, 168],
         "World hello",
     ]
 
     print()
-    print(f"Send another batch of data: {batch2}")
+    print(f"Send another batch of data: {examples2}")
     print()
-    stream.process_stream(batch2)
+    stream.process_stream(examples2)
     stream.print_processors_stats()
 
     print()
